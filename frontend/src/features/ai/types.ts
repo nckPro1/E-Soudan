@@ -7,9 +7,20 @@ export interface AiSource {
   at: string | null
 }
 
+/** Tóm tắt cuộc trò chuyện ở dạng có cấu trúc (structured output) để hiển thị từng mục. */
+export interface ChatSummary {
+  overview: string
+  topics: string[]
+  decisions: string[]
+  actionItems: { task: string; owner: string }[]
+  openQuestions: string[]
+}
+
 export interface AiAnswer {
   text: string
   sources: AiSource[]
+  /** Chỉ có ở tính năng trả dữ liệu có cấu trúc (tóm tắt chat); còn lại không có. */
+  structured?: ChatSummary
 }
 
 export interface AiHistoryTurn {

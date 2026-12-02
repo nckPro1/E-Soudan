@@ -557,6 +557,15 @@
     "sources": "Sources",
     "copy": "Copy",
     "copied": "Copied",
+    "chatSummary": {
+      "overview": "Overview",
+      "topics": "Main topics",
+      "decisions": "Decisions",
+      "actionItems": "Action items",
+      "openQuestions": "Open questions",
+      "unassigned": "Unassigned",
+      "empty": "Nothing to report."
+    },
     "summarizeShort": "AI summary",
     "askTitle": "What would you like to know about your work?",
     "askHint": "AI searches the reports, tasks, team chats and calendar you can see, then answers with sources.",

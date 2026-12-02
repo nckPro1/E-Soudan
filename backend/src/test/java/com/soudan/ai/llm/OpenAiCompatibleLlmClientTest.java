@@ -43,7 +43,7 @@ class OpenAiCompatibleLlmClientTest {
 		});
 		server.start();
 		return new AiProperties("local", "", "qwen2.5:7b", "http://127.0.0.1:" + server.getAddress().getPort(), 500, 40,
-				Duration.ofSeconds(5), 60, 8, 24000);
+				Duration.ofSeconds(5), 60, 8, 24000, "langchain4j");
 	}
 
 	@Test
@@ -75,8 +75,8 @@ class OpenAiCompatibleLlmClientTest {
 	@Test
 	void should_treatLocalProviderAsConfiguredWithoutKey() {
 		AiProperties props = new AiProperties("local", "", "m", "http://localhost:11434", 500, 40, Duration.ofSeconds(5), 60, 8,
-				24000);
+				24000, "langchain4j");
 		assertThat(props.isConfigured()).isTrue();
-		assertThat(new AiProperties("anthropic", "", "m", "x", 1, 1, Duration.ofSeconds(1), 1, 1, 1).isConfigured()).isFalse();
+		assertThat(new AiProperties("anthropic", "", "m", "x", 1, 1, Duration.ofSeconds(1), 1, 1, 1, "langchain4j").isConfigured()).isFalse();
 	}
 }

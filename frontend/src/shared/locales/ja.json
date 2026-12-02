@@ -557,6 +557,15 @@
     "sources": "出典",
     "copy": "コピー",
     "copied": "コピーしました",
+    "chatSummary": {
+      "overview": "概要",
+      "topics": "主なトピック",
+      "decisions": "決定事項",
+      "actionItems": "やるべきこと",
+      "openQuestions": "未解決の質問",
+      "unassigned": "担当未定",
+      "empty": "報告する内容はありません。"
+    },
     "summarizeShort": "AI 要約",
     "askTitle": "仕事について何を知りたいですか？",
     "askHint": "閲覧できる日報・タスク・チームチャット・カレンダーを AI が検索し、出典付きで回答します。",

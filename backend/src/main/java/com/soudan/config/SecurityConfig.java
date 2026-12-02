@@ -13,6 +13,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import com.soudan.auth.JwtAuthenticationFilter;
 
+import jakarta.servlet.DispatcherType;
+
 /**
  * Bảo mật stateless bằng JWT. Mặc định mọi endpoint cần đăng nhập; chỉ mở /auth/**, health và tài liệu OpenAPI.
  * Quyền chi tiết kiểm tra ở backend bằng {@code @PreAuthorize("@accessPolicy...")} trên controller/service.
@@ -33,6 +35,9 @@ public class SecurityConfig {
 				.csrf(csrf -> csrf.disable())
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
+						// Lần gửi lại bất đồng bộ khi kết thúc luồng SSE (trợ lý AI streaming): request gốc đã được xác thực và
+						// phân quyền; lần này chỉ để đóng phản hồi, không có JWT nên nếu không mở sẽ bị chặn và ghi lỗi thừa
+						.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
 						.requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						// Thông tin tài khoản demo cho trang đăng nhập (chỉ có nội dung khi app.demo.enabled=true)

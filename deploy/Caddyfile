@@ -1,6 +1,8 @@
 # Caddy: HTTPS tự động (Let's Encrypt) khi SITE_ADDRESS là tên miền thật; dùng http://localhost để chạy thử cục bộ.
 {$SITE_ADDRESS:http://localhost} {
-	encode zstd gzip
+	# Không nén luồng SSE của trợ lý AI (streaming): nén có thể đệm dữ liệu khiến chữ không hiện dần
+	@compressible not path /api/v1/ai/ask/stream
+	encode @compressible zstd gzip
 
 	header {
 		X-Content-Type-Options nosniff
@@ -11,7 +13,10 @@
 
 	# API và WebSocket (STOMP) đi thẳng về backend; Caddy tự xử lý nâng cấp kết nối WebSocket
 	handle /api/* {
-		reverse_proxy backend:8080
+		# flush_interval -1: đẩy dữ liệu về trình duyệt ngay (cần cho streaming của trợ lý AI)
+		reverse_proxy backend:8080 {
+			flush_interval -1
+		}
 	}
 	handle /ws {
 		reverse_proxy backend:8080

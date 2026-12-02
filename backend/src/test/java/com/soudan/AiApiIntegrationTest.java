@@ -3,6 +3,8 @@ package com.soudan;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,9 +12,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,12 +25,14 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
 import com.soudan.ai.llm.LlmClient;
 import com.soudan.ai.llm.LlmClient.Turn;
+import com.soudan.ai.service.ChatSummaryData;
 import com.soudan.common.security.SystemRole;
 import com.soudan.user.domain.User;
 
@@ -69,6 +76,16 @@ class AiApiIntegrationTest extends IntegrationTestBase {
 		carlToken = accessTokenOf("carl@example.com");
 
 		when(llm.complete(any(), any(), anyInt())).thenReturn("Có việc liên quan [1] và [99].");
+		// Structured output (tóm tắt chat) và streaming (hỏi đáp): mô hình giả trả về đúng cấu trúc / từng đoạn chữ
+		when(llm.completeJson(any(), any(), anyInt(), eq(ChatSummaryData.class))).thenReturn(new ChatSummaryData(
+				"Nhóm bàn chuyện lương", List.of("Lương thưởng"), List.of("Chốt cuối tháng"),
+				List.of(new ChatSummaryData.ActionItem("Gửi bảng lương", "Ann")), List.of()));
+		doAnswer(call -> {
+			Consumer<String> onToken = call.getArgument(3);
+			onToken.accept("Có việc ");
+			onToken.accept("liên quan [1] và [99].");
+			return null;
+		}).when(llm).stream(any(), any(), anyInt(), any());
 
 		// Nhóm Alpha: Ann (Leader), Bob (Member). Carl ở ngoài.
 		String team = "{\"name\":\"Alpha\",\"leaderIds\":[%d],\"memberIds\":[%d]}".formatted(ann.getId(), bob.getId());
@@ -131,6 +148,32 @@ class AiApiIntegrationTest extends IntegrationTestBase {
 		StringBuilder all = new StringBuilder(system.getValue());
 		last.forEach(t -> all.append('\n').append(t.content()));
 		return all.toString();
+	}
+
+	/** Toàn bộ chữ đã gửi cho mô hình ở lần gọi structured output gần nhất. */
+	private String lastJsonPrompt() {
+		ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<Turn>> turns = ArgumentCaptor.forClass(List.class);
+		verify(llm, atLeastOnce()).completeJson(system.capture(), turns.capture(), anyInt(), eq(ChatSummaryData.class));
+		StringBuilder all = new StringBuilder(system.getValue());
+		turns.getValue().forEach(t -> all.append('\n').append(t.content()));
+		return all.toString();
+	}
+
+	/** Mở luồng SSE rồi chờ tới khi máy chủ gửi xong (có sự kiện done hoặc error). Trả về toàn bộ nội dung đã nhận. */
+	private String streamAsk(String token, String question) throws Exception {
+		MvcResult started = mockMvc.perform(post("/api/v1/ai/ask/stream").header("Authorization", bearer(token))
+				.contentType(MediaType.APPLICATION_JSON).content("{\"question\":\"%s\",\"lang\":\"vi\"}".formatted(question)))
+				.andExpect(request().asyncStarted()).andReturn();
+		for (int i = 0; i < 100; i++) {
+			String body = started.getResponse().getContentAsString(StandardCharsets.UTF_8);
+			if (body.contains("event:done") || body.contains("event:error")) {
+				return body;
+			}
+			Thread.sleep(50);
+		}
+		return started.getResponse().getContentAsString(StandardCharsets.UTF_8);
 	}
 
 	private ResultActions ask(String token, String question) throws Exception {
@@ -215,7 +258,75 @@ class AiApiIntegrationTest extends IntegrationTestBase {
 		send(post("/api/v1/ai/summaries/chat"), bobToken, "{\"conversationId\":%d,\"hours\":24}".formatted(dmId))
 				.andExpect(status().isOk());
 
-		assertThat(lastPrompt()).contains(SECRET_DM);
+		assertThat(lastJsonPrompt()).contains(SECRET_DM);
+	}
+
+	@Test
+	void should_returnStructuredSummary_when_summarizingChat() throws Exception {
+		send(post("/api/v1/ai/summaries/chat"), bobToken, "{\"conversationId\":%d,\"hours\":24,\"lang\":\"vi\"}".formatted(dmId))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.structured.overview").value("Nhóm bàn chuyện lương"))
+				.andExpect(jsonPath("$.data.structured.topics[0]").value("Lương thưởng"))
+				.andExpect(jsonPath("$.data.structured.decisions[0]").value("Chốt cuối tháng"))
+				.andExpect(jsonPath("$.data.structured.actionItems[0].task").value("Gửi bảng lương"))
+				.andExpect(jsonPath("$.data.structured.actionItems[0].owner").value("Ann"))
+				// Bản chữ thuần vẫn có để sao chép
+				.andExpect(jsonPath("$.data.text").value(org.hamcrest.Matchers.containsString("Gửi bảng lương")));
+	}
+
+	@Test
+	void should_notReturnStructuredField_when_otherFeature() throws Exception {
+		ask(bobToken, "thanh toán").andExpect(status().isOk()).andExpect(jsonPath("$.data.structured").doesNotExist());
+	}
+
+	// ---- hỏi đáp streaming (SSE) ----
+
+	@Test
+	void should_streamTokensThenDoneWithCitedSources_when_askStreaming() throws Exception {
+		String body = streamAsk(bobToken, "thanh toán");
+
+		assertThat(body).contains("event:token").contains("Có việc ").contains("event:done");
+		// Câu trả lời đầy đủ ở sự kiện done; [99] không có trong danh sách nên bị bỏ, [1] thành nguồn
+		assertThat(body).contains("Có việc liên quan [1] và [99].").contains("\"n\":1").doesNotContain("\"n\":99");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void should_applySamePermissions_when_askStreaming() throws Exception {
+		streamAsk(bobToken, "thanh toán");
+		ArgumentCaptor<List<Turn>> turns = ArgumentCaptor.forClass(List.class);
+		verify(llm, atLeastOnce()).stream(any(), turns.capture(), anyInt(), any());
+		String prompt = turns.getValue().get(turns.getValue().size() - 1).content();
+
+		assertThat(prompt).contains(REPORT_TEXT).contains(TEAM_CHAT).doesNotContain(SECRET_DM);
+	}
+
+	@Test
+	void should_failBeforeStreaming_when_adminBlankOrAnonymous() throws Exception {
+		send(post("/api/v1/ai/ask/stream"), adminToken, "{\"question\":\"xin chào\"}").andExpect(status().isForbidden());
+		send(post("/api/v1/ai/ask/stream"), bobToken, "{\"question\":\"   \"}").andExpect(status().isUnprocessableEntity());
+		mockMvc.perform(post("/api/v1/ai/ask/stream").contentType(MediaType.APPLICATION_JSON).content("{\"question\":\"x\"}"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void should_countStreamingTowardsRateLimit_when_askStreaming() throws Exception {
+		for (int i = 0; i < 6; i++) {
+			streamAsk(bobToken, "thanh toán " + i);
+		}
+		send(post("/api/v1/ai/ask/stream"), bobToken, "{\"question\":\"thêm\"}").andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("AI_RATE_LIMITED"));
+	}
+
+	@Test
+	void should_sendErrorEvent_when_modelFailsWhileStreaming() throws Exception {
+		doAnswer(call -> {
+			throw new com.soudan.common.exception.BusinessException(com.soudan.common.api.ErrorCode.AI_UPSTREAM_ERROR);
+		}).when(llm).stream(any(), any(), anyInt(), any());
+
+		String body = streamAsk(bobToken, "thanh toán");
+
+		assertThat(body).contains("event:error").contains("AI_UPSTREAM_ERROR").doesNotContain("event:done");
 	}
 
 	@Test
