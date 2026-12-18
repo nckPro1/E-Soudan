@@ -289,3 +289,25 @@
     text-align: center;
   }
 }
+
+/*
+ * Chạy như app trên iOS (thêm vào màn hình chính):
+ * - không kéo giãn/nảy cả trang khi cuộn quá mép (các khung bên trong tự cuộn),
+ * - không nháy ô xám khi chạm, không chờ 300ms để phân biệt chạm đúp,
+ * - không tự phóng chữ khi xoay ngang.
+ */
+html {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button,
+a,
+[role='button'] {
+  -webkit-touch-callout: none;
+}
