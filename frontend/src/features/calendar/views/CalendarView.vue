@@ -105,8 +105,8 @@ function onRemoved(id: number) {
       class="flex min-h-0 min-w-0 flex-1 flex-col"
       data-testid="calendar"
     >
-      <header class="flex flex-wrap items-center gap-2 border-b border-[#e1dfdd] px-5 py-3">
-        <h1 class="mr-2 text-xl font-bold capitalize text-[#242424]">
+      <header class="flex flex-wrap items-center gap-2 border-b border-[#e1dfdd] px-5 py-3 max-md:flex-nowrap max-md:px-3">
+        <h1 class="mr-2 text-xl font-bold capitalize text-[#242424] max-md:min-w-0 max-md:flex-1 max-md:whitespace-nowrap max-md:text-base">
           {{ monthLabel }}
         </h1>
         <button

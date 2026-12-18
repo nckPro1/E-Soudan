@@ -269,15 +269,16 @@ function openComposer() {
         </div>
 
         <!-- Chat Top Actions (số thành viên, menu thêm) -->
-        <div class="flex items-center space-x-3 text-[#616161]">
+        <div class="flex shrink-0 items-center space-x-3 text-[#616161]">
           <button
             type="button"
-            class="flex items-center gap-1 rounded px-1.5 py-1 text-xs font-semibold text-[#4f52b2] hover:bg-[#4f52b2]/10"
+            class="flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 text-xs font-semibold text-[#4f52b2] hover:bg-[#4f52b2]/10"
             :title="t('ai.summarizeShort')"
+            :aria-label="t('ai.summarizeShort')"
             data-testid="ai-summary-button"
             @click="aiSummary = true"
           >
-            <span aria-hidden="true">✦</span>{{ t('ai.summarizeShort') }}
+            <span aria-hidden="true">✦</span><span class="max-md:hidden">{{ t('ai.summarizeShort') }}</span>
           </button>
           <component
             :is="isOwner ? 'button' : 'div'"

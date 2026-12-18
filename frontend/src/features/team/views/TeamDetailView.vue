@@ -185,7 +185,7 @@ const assignable = (member: TeamMemberInfo): TeamRole[] =>
 
     <template v-else-if="team">
       <header class="shrink-0 border-b border-[#e1dfdd] px-6 pt-3 max-md:px-3">
-        <div class="head flex items-center justify-between gap-3">
+        <div class="head flex items-center justify-between gap-3 max-md:flex-wrap">
           <div class="flex min-w-0 items-center gap-2">
             <RouterLink
               :to="{ name: 'teams' }"
@@ -206,16 +206,17 @@ const assignable = (member: TeamMemberInfo): TeamRole[] =>
               </p>
             </div>
           </div>
-          <div class="head-actions flex shrink-0 items-center gap-2">
+          <div class="head-actions flex shrink-0 items-center gap-2 max-md:w-full max-md:justify-end">
             <button
               v-if="activeTab === 'chat' && room"
               type="button"
-              class="flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold text-[#4f52b2] hover:bg-[#4f52b2]/10"
+              class="flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-xs font-semibold text-[#4f52b2] hover:bg-[#4f52b2]/10"
               :title="t('ai.summarizeShort')"
+              :aria-label="t('ai.summarizeShort')"
               data-testid="ai-summary-button"
               @click="aiSummary = true"
             >
-              <span aria-hidden="true">✦</span>{{ t('ai.summarizeShort') }}
+              <span aria-hidden="true">✦</span><span>{{ t('ai.summarizeShort') }}</span>
             </button>
             <span
               class="badge"
@@ -241,7 +242,7 @@ const assignable = (member: TeamMemberInfo): TeamRole[] =>
         </div>
 
         <nav
-          class="mt-2 flex gap-4 text-[0.8125rem]"
+          class="mt-2 flex gap-4 overflow-x-auto whitespace-nowrap text-[0.8125rem]"
           role="tablist"
         >
           <button
@@ -336,10 +337,13 @@ const assignable = (member: TeamMemberInfo): TeamRole[] =>
                       {{ member.fullName }}
                     </button>
                   </td>
-                  <td class="muted text-[0.8125rem] text-[#616161]">
+                  <td
+                    class="muted text-[0.8125rem] text-[#616161]"
+                    :data-label="t('users.position')"
+                  >
                     {{ member.position ?? '' }}
                   </td>
-                  <td>
+                  <td :data-label="t('team.teamRole')">
                     <select
                       v-if="canManage"
                       class="role-select control !h-8"
