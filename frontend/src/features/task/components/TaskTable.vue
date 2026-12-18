@@ -40,24 +40,32 @@ const overdue = (task: Task) => task.dueDate !== null && task.dueDate < today &&
               {{ task.title }}
             </RouterLink>
           </td>
-          <td v-if="showTeam">
+          <td
+            v-if="showTeam"
+            :data-label="t('team.title')"
+          >
             {{ task.teamName ?? '' }}
           </td>
-          <td>
-            {{ task.assignee?.fullName ?? '' }}
-            <span
-              v-if="task.assignee && task.assignee.active === false"
-              class="ml-1 rounded bg-[#c4314b]/10 px-1.5 py-px text-[0.6875rem] font-semibold text-[#c4314b]"
-              :title="t('task.assigneeLockedHint')"
-              data-testid="assignee-locked"
-            >{{ t('task.assigneeLocked') }}</span>
+          <td :data-label="t('task.assignee')">
+            <span>{{ task.assignee?.fullName ?? '' }}
+              <span
+                v-if="task.assignee && task.assignee.active === false"
+                class="ml-1 rounded bg-[#c4314b]/10 px-1.5 py-px text-[0.6875rem] font-semibold text-[#c4314b]"
+                :title="t('task.assigneeLockedHint')"
+                data-testid="assignee-locked"
+              >{{ t('task.assigneeLocked') }}</span></span>
           </td>
-          <td :class="{ 'overdue !text-[#c4314b]': overdue(task) }">
-            {{ task.dueDate ?? '' }}
-            <span v-if="overdue(task)">({{ t('task.overdue') }})</span>
+          <td
+            :class="{ 'overdue !text-[#c4314b]': overdue(task) }"
+            :data-label="t('task.dueDate')"
+          >
+            <span>{{ task.dueDate ?? '' }}
+              <span v-if="overdue(task)">({{ t('task.overdue') }})</span></span>
           </td>
-          <td>{{ t(`task.priorities.${task.priority}`) }}</td>
-          <td>
+          <td :data-label="t('task.priority')">
+            {{ t(`task.priorities.${task.priority}`) }}
+          </td>
+          <td :data-label="t('users.status')">
             <TaskStatusChip :status="task.status" />
           </td>
         </tr>

@@ -196,10 +196,16 @@ const isSelf = (user: ManagedUser) => user.id === auth.user?.id
             :key="user.id"
           >
             <td>{{ user.fullName }}</td>
-            <td>{{ user.email }}</td>
-            <td>{{ user.position ?? '' }}</td>
-            <td>{{ t(`users.roles.${user.systemRole}`) }}</td>
-            <td>
+            <td :data-label="t('auth.email')">
+              {{ user.email }}
+            </td>
+            <td :data-label="t('users.position')">
+              {{ user.position ?? '' }}
+            </td>
+            <td :data-label="t('users.role')">
+              {{ t(`users.roles.${user.systemRole}`) }}
+            </td>
+            <td :data-label="t('users.status')">
               <span
                 class="badge"
                 :class="user.status === 'LOCKED' ? 'locked badge-danger' : 'active badge-success'"

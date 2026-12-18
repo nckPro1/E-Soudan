@@ -89,7 +89,7 @@ function isActive(path: string): boolean {
         <RouterLink
           v-if="isActive(item.path)"
           :to="{ name: item.route }"
-          class="relative flex flex-col items-center group cursor-pointer w-full py-1 max-md:w-auto max-md:px-3"
+          class="relative flex flex-col items-center group cursor-pointer w-full py-1 max-md:w-auto max-md:px-1"
           :aria-label="labelOf(item)"
           :title="item.soon ? `${item.label} · ${t('soon.badge')}` : item.label"
           aria-current="page"
@@ -122,7 +122,7 @@ function isActive(path: string): boolean {
         <RouterLink
           v-else
           :to="{ name: item.route }"
-          class="relative w-8 h-8 rounded-lg flex items-center justify-center text-[#616161] hover:bg-black/5 hover:text-black max-md:mx-3"
+          class="relative w-8 h-8 rounded-lg flex items-center justify-center text-[#616161] hover:bg-black/5 hover:text-black max-md:mx-1"
           :class="{ 'opacity-75': item.soon }"
           :aria-label="labelOf(item)"
           :title="item.soon ? `${item.label} · ${t('soon.badge')}` : item.label"
