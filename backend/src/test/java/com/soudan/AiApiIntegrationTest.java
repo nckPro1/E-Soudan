@@ -168,7 +168,8 @@ class AiApiIntegrationTest extends IntegrationTestBase {
 				.andExpect(request().asyncStarted()).andReturn();
 		for (int i = 0; i < 100; i++) {
 			String body = started.getResponse().getContentAsString(StandardCharsets.UTF_8);
-			if (body.contains("event:done") || body.contains("event:error")) {
+			// Sự kiện SSE kết thúc bằng dòng trống; không chờ tới đó thì có thể đọc khi mới ghi nửa chừng ("event:error\ndata:")
+			if ((body.contains("event:done") || body.contains("event:error")) && body.endsWith("\n\n")) {
 				return body;
 			}
 			Thread.sleep(50);
