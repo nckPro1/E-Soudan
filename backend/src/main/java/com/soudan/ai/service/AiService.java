@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -51,7 +52,15 @@ public class AiService {
 	public record Source(int n, String kind, String title, String path, Instant at) {
 	}
 
-	public record Answer(String text, List<Source> sources) {
+	/** {@code structured} chỉ có ở các tính năng trả về dữ liệu có cấu trúc (hiện là tóm tắt chat); còn lại là null. */
+	public record Answer(String text, List<Source> sources, ChatSummaryData structured) {
+		public Answer(String text, List<Source> sources) {
+			this(text, sources, null);
+		}
+	}
+
+	/** Mọi thứ đã chuẩn bị cho một lượt hỏi đáp (đã kiểm tra quyền, ghi nhật ký, truy xuất xong); chỉ còn gọi mô hình. */
+	public record PreparedAsk(String system, List<Turn> turns, List<KnowledgeDoc> used) {
 	}
 
 	/** Một lượt cũ trong hội thoại hỏi đáp (client gửi lại để câu hỏi nối tiếp hiểu ngữ cảnh). */
@@ -104,6 +113,31 @@ public class AiService {
 	// ---- 2. Hỏi đáp (RAG) ----
 
 	public Answer ask(String question, List<HistoryTurn> history, String lang) {
+		PreparedAsk p = prepareAsk(question, history, lang);
+		String text = llm.complete(p.system(), p.turns(), props.maxTokens());
+		return new Answer(text, cited(text, p.used()));
+	}
+
+	/**
+	 * Hỏi đáp dạng streaming: gọi mô hình và đẩy từng đoạn chữ cho {@code onToken}; xong thì trả về câu trả lời đầy đủ kèm
+	 * nguồn. Phần chuẩn bị ({@link #prepareAsk}) phải chạy trước trên luồng của request (cần người dùng đang đăng nhập);
+	 * hàm này không đụng tới CSDL nên chạy được ở luồng khác.
+	 */
+	public Answer streamAsk(PreparedAsk p, Consumer<String> onToken) {
+		StringBuilder all = new StringBuilder();
+		llm.stream(p.system(), p.turns(), props.maxTokens(), token -> {
+			all.append(token);
+			onToken.accept(token);
+		});
+		String text = all.toString().strip();
+		if (text.isEmpty()) {
+			throw new BusinessException(ErrorCode.AI_UPSTREAM_ERROR);
+		}
+		return new Answer(text, cited(text, p.used()));
+	}
+
+	/** Kiểm tra quyền và giới hạn lượt, ghi nhật ký, truy xuất dữ liệu được phép xem, dựng prompt. Chưa gọi mô hình. */
+	public PreparedAsk prepareAsk(String question, List<HistoryTurn> history, String lang) {
 		String q = clean(question, MAX_QUESTION, "Hãy nhập câu hỏi");
 		Long me = begin();
 		Instant since = clock.instant().minus(Duration.ofDays(props.retrievalDays()));
@@ -129,7 +163,8 @@ public class AiService {
 		}
 		List<KnowledgeDoc> used = fit(docs);
 		turns.add(new Turn("user", prompts.documents(used) + "\nCâu hỏi: " + PromptBuilder.text(q)));
-		return generate(me, "ASK", lang, turns, used);
+		usage.save(new AiUsage(me, "ASK", used.size(), clock.instant()));
+		return new PreparedAsk(prompts.system(lang), turns, used);
 	}
 
 	// ---- 1. Tóm tắt báo cáo cộng đồng ----
@@ -166,11 +201,20 @@ public class AiService {
 			throw new BusinessException(ErrorCode.AI_NO_DATA, "Không có tin nhắn nào trong " + window + " giờ qua");
 		}
 		List<KnowledgeDoc> used = fit(List.of(transcript));
+		// Structured output: mô hình trả về đúng cấu trúc ChatSummaryData; giao diện hiển thị từng mục
 		String task = """
-				Tóm tắt cuộc trò chuyện "%s" trong %d giờ qua cho người chưa đọc: các chủ đề chính, quyết định đã chốt,
-				việc cần làm (nêu ai phụ trách nếu có), câu hỏi còn bỏ ngỏ. Ngắn gọn, theo gạch đầu dòng.""".formatted(
+				Tóm tắt cuộc trò chuyện "%s" trong %d giờ qua cho người chưa đọc và trả về theo cấu trúc JSON:
+				{"overview": "2-3 câu về tình hình chung",
+				 "topics": ["các chủ đề chính"],
+				 "decisions": ["các quyết định đã chốt"],
+				 "actionItems": [{"task": "việc cần làm", "owner": "người phụ trách, để chuỗi rỗng nếu không nói rõ"}],
+				 "openQuestions": ["câu hỏi còn bỏ ngỏ"]}
+				Mục nào không có thì để mảng rỗng. Mỗi ý ngắn gọn, viết bằng ngôn ngữ đã yêu cầu.""".formatted(
 				PromptBuilder.text(transcript.title()), window);
-		return generate(me, "SUM_CHAT", lang, List.of(new Turn("user", prompts.documents(used) + "\n" + task)), used);
+		usage.save(new AiUsage(me, "SUM_CHAT", used.size(), clock.instant()));
+		ChatSummaryData data = llm.completeJson(prompts.system(lang),
+				List.of(new Turn("user", prompts.documents(used) + "\n" + task)), props.maxTokens(), ChatSummaryData.class);
+		return new Answer(data.toText(lang), List.of(), data);
 	}
 
 	// ---- 3. Hỗ trợ viết ----

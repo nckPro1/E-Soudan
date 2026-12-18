@@ -20,6 +20,7 @@ repositories {
 extra["springModulithVersion"] = "2.1.1"
 val mapstructVersion = "1.6.3"
 val springdocVersion = "3.2.0"
+val langchain4jVersion = "1.24.1"
 
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -38,6 +39,8 @@ dependencies {
 	// Lưu file lên Amazon S3 (chỉ dùng khi app.storage.type=s3); quyền lấy từ IAM role của máy chủ
 	implementation("software.amazon.awssdk:s3")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:$springdocVersion")
+	// LangChain4j (chỉ thư viện lõi, không dùng starter Spring): gọi Claude, streaming và structured output
+	implementation("dev.langchain4j:langchain4j-anthropic:$langchain4jVersion")
 	implementation("org.mapstruct:mapstruct:$mapstructVersion")
 	// Lọc HTML của bài viết rich-text (chống XSS) trước khi lưu
 	implementation("com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer:20240325.1")

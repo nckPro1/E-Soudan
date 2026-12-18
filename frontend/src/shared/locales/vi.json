@@ -557,6 +557,15 @@
     "sources": "Nguồn trích dẫn",
     "copy": "Sao chép",
     "copied": "Đã sao chép",
+    "chatSummary": {
+      "overview": "Tổng quan",
+      "topics": "Chủ đề chính",
+      "decisions": "Quyết định",
+      "actionItems": "Việc cần làm",
+      "openQuestions": "Câu hỏi còn bỏ ngỏ",
+      "unassigned": "Chưa phân công",
+      "empty": "Không có nội dung."
+    },
     "summarizeShort": "Tóm tắt AI",
     "askTitle": "Hỏi gì về công việc của bạn?",
     "askHint": "AI tìm trong báo cáo, công việc, chat nhóm và lịch mà bạn xem được, rồi trả lời kèm nguồn.",

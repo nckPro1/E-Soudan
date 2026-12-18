@@ -6,6 +6,7 @@ import ModalDialog from '../../../shared/components/ModalDialog.vue'
 import type { AiAnswer } from '../types'
 import { useAiCall } from '../useAiCall'
 import AiAnswerBody from './AiAnswerBody.vue'
+import ChatSummaryBody from './ChatSummaryBody.vue'
 
 /**
  * Hộp thoại tóm tắt chạy ngay khi mở (tóm tắt báo cáo cộng đồng, tóm tắt cuộc trò chuyện). Hiện trạng thái đang xử lý,
@@ -44,6 +45,12 @@ onMounted(start)
     <AlertBanner v-else-if="errorMessage">
       {{ errorMessage }}
     </AlertBanner>
+
+    <ChatSummaryBody
+      v-else-if="answer?.structured"
+      :summary="answer.structured"
+      :text="answer.text"
+    />
 
     <AiAnswerBody
       v-else-if="answer"

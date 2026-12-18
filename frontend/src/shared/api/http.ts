@@ -38,6 +38,29 @@ http.interceptors.request.use((config) => {
   return config
 })
 
+/**
+ * fetch kèm token đăng nhập, dùng cho luồng streaming (axios không đọc được luồng từng đoạn). Gặp 401 thì làm mới token
+ * một lần rồi gửi lại, giống interceptor của axios ở trên. `path` tính từ /api/v1.
+ */
+export async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = () => {
+    const headers = new Headers(init.headers)
+    const token = handlers?.getAccessToken()
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    return fetch(`/api/v1${path}`, { ...init, headers })
+  }
+  const response = await send()
+  if (response.status !== 401 || handlers === null) return response
+  try {
+    await handlers.refreshTokens()
+  } catch (refreshError) {
+    const failure = toApiError(refreshError)
+    if (failure.status === 401 || failure.status === 403) handlers.onSessionExpired()
+    throw failure
+  }
+  return send()
+}
+
 /** Đường dẫn xác thực: lỗi 401 ở đây là "sai thông tin", không phải hết phiên, nên không làm mới token. */
 function isAuthEndpoint(config: InternalAxiosRequestConfig): boolean {
   return (config.url ?? '').startsWith('/auth/')

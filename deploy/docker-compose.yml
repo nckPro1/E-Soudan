@@ -21,9 +21,11 @@ services:
     image: ${WEB_IMAGE:-soudan-web:local}
     pull_policy: ${PULL_POLICY:-missing}
     restart: unless-stopped
+    # Chỉ chờ backend được khởi động, KHÔNG chờ healthy: nếu chờ healthy mà backend chưa khỏe (vd. RDS đang tắt)
+    # thì `compose up` thoát lỗi và web không bao giờ được start. Caddy trả 502 tạm thời cho tới khi backend sẵn sàng.
     depends_on:
       backend:
-        condition: service_healthy
+        condition: service_started
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
     ports:

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AlertBanner from '../../../shared/components/AlertBanner.vue'
 import * as aiApi from '../api'
@@ -13,6 +13,8 @@ import AiAnswerBody from './AiAnswerBody.vue'
  */
 interface Entry {
   question: string
+  /** Chữ đã nhận được trong lúc mô hình đang trả lời (streaming); khi xong được thay bằng answer có nguồn. */
+  partial: string
   answer: AiAnswer | null
   error: string
 }
@@ -24,6 +26,9 @@ const { loading, errorMessage, run } = useAiCall()
 const input = ref('')
 const entries = ref<Entry[]>([])
 const scroller = ref<HTMLElement | null>(null)
+let controller: AbortController | null = null
+
+onBeforeUnmount(() => controller?.abort())
 
 const examples = ['ex1', 'ex2', 'ex3']
 
@@ -36,9 +41,18 @@ async function send(text: string) {
   input.value = ''
   // Cập nhật theo vị trí (không so sánh đối tượng: danh sách reactive trả về bản bọc proxy, không bằng đối tượng gốc)
   const index = entries.value.length
-  entries.value = [...entries.value, { question, answer: null, error: '' }]
+  entries.value = [...entries.value, { question, partial: '', answer: null, error: '' }]
   await scrollDown()
-  const result = await run(() => aiApi.ask(question, history, lang.value))
+  controller = new AbortController()
+  const result = await run(() =>
+    aiApi.askStream(question, history, lang.value, {
+      signal: controller?.signal,
+      onToken: (text) => {
+        entries.value = entries.value.map((e, i) => (i === index ? { ...e, partial: e.partial + text } : e))
+        void scrollDown()
+      },
+    }),
+  )
   entries.value = entries.value.map((e, i) =>
     i === index ? { ...e, answer: result, error: result ? '' : errorMessage.value } : e,
   )
@@ -105,12 +119,23 @@ function onKey(event: KeyboardEvent) {
           >✦</span>
           <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm bg-[#f0f2f5] px-3.5 py-2.5">
             <p
-              v-if="!entry.answer && !entry.error"
+              v-if="!entry.answer && !entry.error && !entry.partial"
               class="flex items-center gap-2 text-[0.8125rem] text-[#616161]"
               role="status"
             >
               <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#4f52b2] border-t-transparent" />
               {{ t('ai.thinking') }}
+            </p>
+            <p
+              v-else-if="!entry.answer && !entry.error"
+              class="whitespace-pre-wrap break-words text-[0.8125rem] leading-relaxed text-[#242424]"
+              data-testid="ai-partial"
+            >
+              <span v-text="entry.partial" />
+              <span
+                class="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[#4f52b2] align-text-bottom"
+                aria-hidden="true"
+              />
             </p>
             <AiAnswerBody
               v-else-if="entry.answer"

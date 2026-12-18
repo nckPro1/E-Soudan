@@ -19,6 +19,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param retrievalDays   truy xuất dữ liệu trong bao nhiêu ngày gần đây
  * @param topDocs         số mẩu dữ liệu đưa vào ngữ cảnh cho hỏi đáp
  * @param maxContextChars tổng số ký tự dữ liệu tối đa đưa cho mô hình trong một lượt
+ * @param client          langchain4j (mặc định, hỗ trợ streaming và structured output bằng tool use) hoặc native (REST tự viết)
  */
 @ConfigurationProperties("app.ai")
 public record AiProperties(
@@ -31,7 +32,13 @@ public record AiProperties(
 		@DefaultValue("60s") Duration timeout,
 		@DefaultValue("60") int retrievalDays,
 		@DefaultValue("8") int topDocs,
-		@DefaultValue("24000") int maxContextChars) {
+		@DefaultValue("24000") int maxContextChars,
+		@DefaultValue("langchain4j") String client) {
+
+	/** Gọi Claude bằng thư viện LangChain4j (mặc định) hay bằng REST tự viết ({@code native}). */
+	public boolean useLangChain() {
+		return !"native".equalsIgnoreCase(client);
+	}
 
 	public boolean isMock() {
 		return "mock".equalsIgnoreCase(provider);

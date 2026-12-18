@@ -60,6 +60,8 @@ app:
     base-url: ${AI_BASE_URL:https://api.anthropic.com}
     timeout: ${AI_TIMEOUT:60s}
     max-context-chars: ${AI_MAX_CONTEXT_CHARS:24000}
+    # langchain4j (mặc định: streaming + structured output) hoặc native (REST tự viết, dự phòng)
+    client: ${AI_CLIENT:langchain4j}
   jwt:
     access-ttl: 15m
     refresh-ttl: 7d

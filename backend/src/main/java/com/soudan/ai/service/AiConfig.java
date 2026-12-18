@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.soudan.ai.llm.AnthropicLlmClient;
+import com.soudan.ai.llm.LangChainLlmClient;
 import com.soudan.ai.llm.LlmClient;
 import com.soudan.ai.llm.MockLlmClient;
 import com.soudan.ai.llm.OpenAiCompatibleLlmClient;
@@ -30,6 +31,6 @@ class AiConfig {
 				throw new BusinessException(ErrorCode.AI_NOT_CONFIGURED);
 			};
 		}
-		return new AnthropicLlmClient(props);
+		return props.useLangChain() ? new LangChainLlmClient(props) : new AnthropicLlmClient(props);
 	}
 }
