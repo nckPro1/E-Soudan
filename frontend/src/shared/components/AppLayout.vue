@@ -54,7 +54,7 @@ async function signOut() {
 
 <template>
   <div
-    class="relative w-full h-screen bg-[#f0f2f5] flex flex-col overflow-hidden text-[#242424]"
+    class="relative w-full h-screen h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-[#f0f2f5] flex flex-col overflow-hidden text-[#242424]"
     data-purpose="teams-app-window"
   >
     <!-- BEGIN: TitleBar (markup Stitch) -->
